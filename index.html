@@ -53,7 +53,7 @@ details textarea{min-height:90px;font-size:.75rem}
 <div class="bar">
 <button id="py">‹</button><span class="yr" id="yr"></span><button id="ny">›</button>
 <button id="goto">Ir ao dia atual</button>
-<button id="adv" class="red">Avançar 1 dia ☠</button>
+<button id="adv" class="red">Avançar 1 dia ☠</button> <span id="st" class="leg"></span>
 </div>
 <div class="tabs" id="tabs"></div>
 <h2 id="mt"></h2>
@@ -66,7 +66,10 @@ details textarea{min-height:90px;font-size:.75rem}
 <button id="exp">Gerar backup</button> <button id="imp">Importar</button>
 </details>
 </div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
+var FIREBASE_CONFIG={apiKey:"AIzaSyBLQAiHP9Ov7Zg7pp0mnlUdOikTwe8Wi04",authDomain:"twd-rpg-22276.firebaseapp.com",databaseURL:"https://twd-rpg-22276-default-rtdb.firebaseio.com",projectId:"twd-rpg-22276",appId:"1:826713296500:web:96267273a6a1946937cb21"};
 var MS=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 var WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 var WDL=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
@@ -75,7 +78,23 @@ try{var raw=localStorage.getItem('twdcal');if(raw)S=JSON.parse(raw)}catch(e){}
 var now=new Date();
 var Y=now.getFullYear(),M=now.getMonth(),sel=null;
 if(S.cur){var p=S.cur.split('-');Y=+p[0];M=+p[1]-1;sel=S.cur}
-function save(){try{localStorage.setItem('twdcal',JSON.stringify(S))}catch(e){}}
+var draft='',db=null,first=true;
+var room=new URLSearchParams(location.search).get('sala')||'campanha';
+function status(t){$('st').textContent=t}
+if(FIREBASE_CONFIG.databaseURL.indexOf('SEU-PROJETO')<0){try{
+  firebase.initializeApp(FIREBASE_CONFIG);db=firebase.database().ref(room);
+  status('⏳ conectando…');
+  db.on('value',function(sn){var v=sn.val()||{};S={cur:v.cur||null,notes:v.notes||{}};
+    if(first&&S.cur){var q=S.cur.split('-');Y=+q[0];M=+q[1]-1;sel=S.cur}first=false;
+    status('🟢 sincronizado');render()},function(){status('🔴 sem permissão/conexão')});
+}catch(e){status('🔴 erro no Firebase')}}else{status('⚠ modo local (sem Firebase)')}
+function save(k){
+  if(db){try{
+    if(k==='cur')db.child('cur').set(S.cur);
+    else if(k==='all')db.set(S);
+    else if(k)db.child('notes/'+k).set((S.notes[k]&&S.notes[k].length)?S.notes[k]:null);
+  }catch(e){}return}
+  try{localStorage.setItem('twdcal',JSON.stringify(S))}catch(e){}}
 function pad(n){return n<10?'0'+n:''+n}
 function key(y,m,d){return y+'-'+pad(m+1)+'-'+pad(d)}
 function $(i){return document.getElementById(i)}
@@ -108,18 +127,18 @@ function panel(){
   var st=S.cur?(sel<S.cur?'Este dia já passou.':sel===S.cur?'Hoje na campanha.':'Ainda por vir.'):'Dia atual da campanha ainda não definido.';
   P.appendChild(el('div','leg',st));
   var set=el('button','red','Definir como dia atual');set.style.margin='8px 0';
-  set.onclick=function(){S.cur=sel;save();render()};P.appendChild(set);
+  set.onclick=function(){S.cur=sel;save('cur');render()};P.appendChild(set);
   var ns=S.notes[sel]||[];
   ns.forEach(function(n,i){
     var r=el('div','note');
     var b=el('button','badge '+n.t,n.t==='done'?'Aconteceu':'Vai acontecer');
-    b.title='Alternar';b.onclick=function(){n.t=n.t==='done'?'plan':'done';save();render()};
-    var x=el('button','','✕');x.title='Apagar';x.onclick=function(){ns.splice(i,1);if(!ns.length)delete S.notes[sel];save();render()};
+    b.title='Alternar';b.onclick=function(){n.t=n.t==='done'?'plan':'done';save(sel);render()};
+    var x=el('button','','✕');x.title='Apagar';x.onclick=function(){ns.splice(i,1);if(!ns.length)delete S.notes[sel];save(sel);render()};
     r.appendChild(b);r.appendChild(el('p','',n.x));r.appendChild(x);P.appendChild(r)});
-  var ta=el('textarea');ta.placeholder='Escreva o que aconteceu ou vai acontecer neste dia…';
+  var ta=el('textarea');ta.value=draft;ta.oninput=function(){draft=ta.value};ta.placeholder='Escreva o que aconteceu ou vai acontecer neste dia…';
   var ty=el('select');ty.innerHTML='<option value="done">Aconteceu</option><option value="plan">Vai acontecer</option>';
   var add=el('button','','Adicionar anotação');
-  add.onclick=function(){var v=ta.value.trim();if(!v)return;(S.notes[sel]=S.notes[sel]||[]).push({t:ty.value,x:v});save();render()};
+  add.onclick=function(){var v=ta.value.trim();if(!v)return;(S.notes[sel]=S.notes[sel]||[]).push({t:ty.value,x:v});draft='';save(sel);render()};
   P.appendChild(ta);P.appendChild(ty);P.appendChild(document.createTextNode(' '));P.appendChild(add);
 }
 $('py').onclick=function(){Y--;render()};
@@ -128,9 +147,9 @@ $('goto').onclick=function(){if(S.cur){var p=S.cur.split('-');Y=+p[0];M=+p[1]-1;
 $('adv').onclick=function(){
   var b=S.cur?S.cur.split('-'):[now.getFullYear(),now.getMonth()+1,now.getDate()];
   var d=new Date(+b[0],+b[1]-1,+b[2]+(S.cur?1:0));
-  S.cur=key(d.getFullYear(),d.getMonth(),d.getDate());Y=d.getFullYear();M=d.getMonth();sel=S.cur;save();render()};
+  S.cur=key(d.getFullYear(),d.getMonth(),d.getDate());Y=d.getFullYear();M=d.getMonth();sel=S.cur;save('cur');render()};
 $('exp').onclick=function(){$('bk').value=JSON.stringify(S)};
-$('imp').onclick=function(){try{var o=JSON.parse($('bk').value);if(o&&o.notes){S=o;save();render()}}catch(e){$('bk').value='Texto inválido.'}};
+$('imp').onclick=function(){try{var o=JSON.parse($('bk').value);if(o&&o.notes){S=o;save('all');render()}}catch(e){$('bk').value='Texto inválido.'}};
 render();
 </script>
 </body>
