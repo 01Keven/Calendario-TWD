@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Calendário da Sobrevivência — TWD RPG</title>
+<meta name="claude:search" content="Calendário interativo para campanhas de RPG de mesa no universo The Walking Dead. Mostra os 12 meses do ano, marca o dia atual da campanha, risca os dias que já passaram e permite escrever anotações do que aconteceu ou vai acontecer em cada dia. Visual sombrio de apocalipse zumbi, parecido com um diário de sobrevivente.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#12140f;--panel:#1b1e16;--line:#363b2b;--txt:#d9d6c3;--mut:#8b8f78;--red:#b3261e;--grn:#7f9a4a;--amb:#d19a2e;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:Georgia,"Times New Roman",serif;background-image:radial-gradient(ellipse at top,#222719 0,var(--bg) 60%)}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-family:Impact,"Arial Narrow",sans-serif;letter-spacing:.12em;text-transform:uppercase;margin:4px 0;font-size:1.9rem;color:var(--red);font-weight:400}
+.sub{color:var(--mut);margin:0 0 14px;font-style:italic}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+button,select,textarea,input{font:inherit;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--grn)}
+button.red{border-color:var(--red);color:#f0b8b4}
+.yr{font-family:Impact,sans-serif;font-size:1.3rem;letter-spacing:.08em;min-width:70px;text-align:center}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.tabs button{padding:5px 9px;font-size:.85rem;white-space:nowrap;text-transform:uppercase;letter-spacing:.05em}
+.tabs button.on{background:var(--red);border-color:var(--red);color:#fff}
+h2{font-family:Impact,sans-serif;font-weight:400;letter-spacing:.1em;text-transform:uppercase;margin:6px 0;font-size:1.5rem}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wd{text-align:center;color:var(--mut);font-size:.75rem;text-transform:uppercase;padding:2px}
+.d{position:relative;min-height:64px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 6px;cursor:pointer;text-align:left;overflow:hidden}
+.d.empty{background:transparent;border:0;cursor:default}
+.d.past{color:var(--mut);background:#14160f}
+.d.past::after{content:"";position:absolute;inset:0;background:linear-gradient(to top right,transparent calc(50% - 1px),rgba(179,38,30,.55) 50%,transparent calc(50% + 1px)),linear-gradient(to bottom right,transparent calc(50% - 1px),rgba(179,38,30,.55) 50%,transparent calc(50% + 1px))}
+.d.today{border:2px solid var(--red);box-shadow:0 0 12px rgba(179,38,30,.7);color:#fff}
+.d.sel{outline:2px solid var(--grn)}
+.dots{position:absolute;left:5px;bottom:4px;display:flex;gap:3px;z-index:1}
+.dot{width:8px;height:8px;border-radius:50%}
+.dot.done{background:var(--grn)}.dot.plan{background:var(--amb)}
+.panel{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.panel h3{margin:0 0 4px;font-family:Impact,sans-serif;font-weight:400;letter-spacing:.06em;font-size:1.2rem}
+.note{display:flex;gap:8px;align-items:flex-start;border-top:1px solid var(--line);padding:8px 0}
+.note p{margin:0;flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.badge{font-size:.7rem;text-transform:uppercase;padding:2px 6px;border-radius:3px;color:#111;cursor:pointer;border:0}
+.badge.done{background:var(--grn)}.badge.plan{background:var(--amb)}
+textarea{width:100%;min-height:70px;margin:8px 0}
+.leg{color:var(--mut);font-size:.8rem;margin-top:8px}
+details{margin-top:14px;color:var(--mut)}
+details textarea{min-height:90px;font-size:.75rem}
+@media(max-width:520px){.d{min-height:52px;padding:3px 4px;font-size:.85rem}.wrap{padding:10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>☣ Calendário da Sobrevivência</h1>
+<p class="sub">Registre cada dia que passa no mundo dos mortos-vivos.</p>
+<div class="bar">
+<button id="py">‹</button><span class="yr" id="yr"></span><button id="ny">›</button>
+<button id="goto">Ir ao dia atual</button>
+<button id="adv" class="red">Avançar 1 dia ☠</button>
+</div>
+<div class="tabs" id="tabs"></div>
+<h2 id="mt"></h2>
+<div class="grid" id="grid"></div>
+<div class="leg">Dia riscado = já passou · borda vermelha = dia atual da campanha · <span style="color:var(--grn)">●</span> aconteceu · <span style="color:var(--amb)">●</span> vai acontecer</div>
+<div class="panel" id="panel"></div>
+<details><summary>Backup dos dados</summary>
+<p>Copie o texto abaixo para guardar suas anotações. Para restaurar, cole e clique em Importar.</p>
+<textarea id="bk"></textarea>
+<button id="exp">Gerar backup</button> <button id="imp">Importar</button>
+</details>
+</div>
+<script>
+var MS=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+var WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+var WDL=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
+var S={cur:null,notes:{}};
+try{var raw=localStorage.getItem('twdcal');if(raw)S=JSON.parse(raw)}catch(e){}
+var now=new Date();
+var Y=now.getFullYear(),M=now.getMonth(),sel=null;
+if(S.cur){var p=S.cur.split('-');Y=+p[0];M=+p[1]-1;sel=S.cur}
+function save(){try{localStorage.setItem('twdcal',JSON.stringify(S))}catch(e){}}
+function pad(n){return n<10?'0'+n:''+n}
+function key(y,m,d){return y+'-'+pad(m+1)+'-'+pad(d)}
+function $(i){return document.getElementById(i)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function render(){
+  $('yr').textContent=Y;
+  var tabs=$('tabs');tabs.innerHTML='';
+  MS.forEach(function(n,i){var b=el('button',i===M?'on':'',n.slice(0,3));b.onclick=function(){M=i;render()};tabs.appendChild(b)});
+  $('mt').textContent=MS[M]+' '+Y;
+  var g=$('grid');g.innerHTML='';
+  WD.forEach(function(w){g.appendChild(el('div','wd',w))});
+  var first=new Date(Y,M,1).getDay(),days=new Date(Y,M+1,0).getDate();
+  for(var i=0;i<first;i++)g.appendChild(el('div','d empty'));
+  for(var d=1;d<=days;d++){(function(d){
+    var k=key(Y,M,d),c='d';
+    if(S.cur){if(k<S.cur)c+=' past';else if(k===S.cur)c+=' today'}
+    if(k===sel)c+=' sel';
+    var b=el('button',c);b.appendChild(el('span','',d));
+    var ns=S.notes[k]||[];
+    if(ns.length){var dt=el('div','dots');ns.slice(0,5).forEach(function(n){dt.appendChild(el('span','dot '+n.t))});b.appendChild(dt)}
+    b.onclick=function(){sel=k;render()};
+    g.appendChild(b)})(d)}
+  panel();
+}
+function panel(){
+  var P=$('panel');P.innerHTML='';
+  if(!sel){P.appendChild(el('p','sub','Toque em um dia para ver ou escrever anotações. Defina o dia atual da campanha para começar a marcar a passagem do tempo.'));return}
+  var p=sel.split('-'),dt=new Date(+p[0],+p[1]-1,+p[2]);
+  P.appendChild(el('h3','',p[2]*1+' de '+MS[+p[1]-1]+' de '+p[0]+' · '+WDL[dt.getDay()]));
+  var st=S.cur?(sel<S.cur?'Este dia já passou.':sel===S.cur?'Hoje na campanha.':'Ainda por vir.'):'Dia atual da campanha ainda não definido.';
+  P.appendChild(el('div','leg',st));
+  var set=el('button','red','Definir como dia atual');set.style.margin='8px 0';
+  set.onclick=function(){S.cur=sel;save();render()};P.appendChild(set);
+  var ns=S.notes[sel]||[];
+  ns.forEach(function(n,i){
+    var r=el('div','note');
+    var b=el('button','badge '+n.t,n.t==='done'?'Aconteceu':'Vai acontecer');
+    b.title='Alternar';b.onclick=function(){n.t=n.t==='done'?'plan':'done';save();render()};
+    var x=el('button','','✕');x.title='Apagar';x.onclick=function(){ns.splice(i,1);if(!ns.length)delete S.notes[sel];save();render()};
+    r.appendChild(b);r.appendChild(el('p','',n.x));r.appendChild(x);P.appendChild(r)});
+  var ta=el('textarea');ta.placeholder='Escreva o que aconteceu ou vai acontecer neste dia…';
+  var ty=el('select');ty.innerHTML='<option value="done">Aconteceu</option><option value="plan">Vai acontecer</option>';
+  var add=el('button','','Adicionar anotação');
+  add.onclick=function(){var v=ta.value.trim();if(!v)return;(S.notes[sel]=S.notes[sel]||[]).push({t:ty.value,x:v});save();render()};
+  P.appendChild(ta);P.appendChild(ty);P.appendChild(document.createTextNode(' '));P.appendChild(add);
+}
+$('py').onclick=function(){Y--;render()};
+$('ny').onclick=function(){Y++;render()};
+$('goto').onclick=function(){if(S.cur){var p=S.cur.split('-');Y=+p[0];M=+p[1]-1;sel=S.cur}render()};
+$('adv').onclick=function(){
+  var b=S.cur?S.cur.split('-'):[now.getFullYear(),now.getMonth()+1,now.getDate()];
+  var d=new Date(+b[0],+b[1]-1,+b[2]+(S.cur?1:0));
+  S.cur=key(d.getFullYear(),d.getMonth(),d.getDate());Y=d.getFullYear();M=d.getMonth();sel=S.cur;save();render()};
+$('exp').onclick=function(){$('bk').value=JSON.stringify(S)};
+$('imp').onclick=function(){try{var o=JSON.parse($('bk').value);if(o&&o.notes){S=o;save();render()}}catch(e){$('bk').value='Texto inválido.'}};
+render();
+</script>
+</body>
+</html>
